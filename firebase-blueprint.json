@@ -30,15 +30,39 @@
         "completedWeeklyIds": { "type": "array", "items": { "type": "string" } },
         "completedMonthlyIds": { "type": "array", "items": { "type": "string" } },
         "customNotes": { "type": "array", "items": { "type": "object" } },
+        "hrExpenses": { "type": "array", "items": { "type": "object" } },
         "lastUpdated": { "type": "string" },
         "lastUpdatedBy": { "type": "string" }
       }
+    },
+    "hr_expense": {
+      "title": "HrExpense",
+      "description": "HR and payroll related expenses scheduled or paid",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "paymentDate": { "type": "string" },
+        "amount": { "type": "number" },
+        "expenseType": { "type": "string" },
+        "description": { "type": "string" },
+        "employeeName": { "type": "string" },
+        "bankAccount": { "type": "string" },
+        "status": { "type": "string" },
+        "paidAt": { "type": "string" },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["id", "paymentDate", "amount", "expenseType", "status"]
     }
   },
   "firestore": {
     "weekly_closures": {
       "schema": "weekly_closure",
       "description": "Collection of all archived weekly closures"
+    },
+    "hr_expenses": {
+      "schema": "hr_expense",
+      "description": "Dedicated collection for real-time HR and payroll expense items"
     },
     "treasury_workspace": {
       "schema": "treasury_workspace",

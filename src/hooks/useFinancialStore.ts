@@ -143,30 +143,13 @@ export function useFinancialStore() {
     }
   }, []);
 
-  // Immediate local and cloud cleanup for demo items
-  useEffect(() => {
-    setState(prev => {
-      const sanitized = sanitizeHrExpenses(prev.hrExpenses);
-      if (sanitized.length !== (prev.hrExpenses?.length || 0)) {
-        const next = { ...prev, hrExpenses: sanitized };
-        try {
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-        } catch (e) {
-          console.error(e);
-        }
-        syncToCloud(next);
-        return next;
-      }
-      return prev;
-    });
-  }, [syncToCloud]);
-
-  // Real-time Firestore Listeners (Workspace and Dedicated Collections)
+  // Real-time Firestore Listeners (Workspace, HR Expenses, and Dedicated Collections)
   useEffect(() => {
     if (!isFirebaseConfigured) return;
 
     let unsubWorkspace: (() => void) | undefined;
     let unsubClosures: (() => void) | undefined;
+    let unsubHr: (() => void) | undefined;
 
     initFirebaseAuth()
       .then(() => {
@@ -179,9 +162,13 @@ export function useFinancialStore() {
               const cloudData = docSnap.data();
               isRemoteUpdateRef.current = true;
               setState(prev => {
-                const incomingHrExpenses = sanitizeHrExpenses(cloudData.hrExpenses || prev.hrExpenses);
-                const hadDemoItems = Array.isArray(cloudData.hrExpenses) && cloudData.hrExpenses.some(
-                  (e: any) => e && (e.id === 'hr-1' || e.id === 'hr-2' || e.id === 'hr-3' || e.employeeName?.includes('Colaborador RH (Férias)'))
+                const cloudHrList = Array.isArray(cloudData.hrExpenses) ? sanitizeHrExpenses(cloudData.hrExpenses) : [];
+                // Merge cloud HR expenses with current local items to prevent dropping unsynced items
+                const hrMap = new Map<string, HrExpenseItem>();
+                (prev.hrExpenses || []).forEach(h => hrMap.set(h.id, h));
+                cloudHrList.forEach(h => hrMap.set(h.id, h));
+                const mergedHrExpenses = Array.from(hrMap.values()).sort(
+                  (a, b) => a.paymentDate.localeCompare(b.paymentDate)
                 );
 
                 const nextState: FinancialAssistantState = {
@@ -194,7 +181,7 @@ export function useFinancialStore() {
                   bankAccounts: cloudData.bankAccounts || prev.bankAccounts,
                   folderPaths: mergeWithStandardFolders(cloudData.folderPaths || prev.folderPaths),
                   expenseTypes: cloudData.expenseTypes || prev.expenseTypes,
-                  hrExpenses: incomingHrExpenses,
+                  hrExpenses: mergedHrExpenses,
                   completedDailyIds: Array.isArray(cloudData.completedDailyIds) ? cloudData.completedDailyIds : prev.completedDailyIds,
                   completedWeeklyIds: Array.isArray(cloudData.completedWeeklyIds) ? cloudData.completedWeeklyIds : prev.completedWeeklyIds,
                   completedWeeklyByWeek: cloudData.completedWeeklyByWeek || prev.completedWeeklyByWeek || {},
@@ -209,11 +196,6 @@ export function useFinancialStore() {
                   localStorage.setItem(STORAGE_KEY, JSON.stringify(nextState));
                 } catch (e) {
                   console.error(e);
-                }
-                if (hadDemoItems) {
-                  setTimeout(() => {
-                    syncToCloud(nextState);
-                  }, 200);
                 }
                 return nextState;
               });
@@ -233,7 +215,44 @@ export function useFinancialStore() {
           }
         );
 
-        // 2. Weekly Closures Collection Listener
+        // 2. HR Expenses Collection Listener
+        const hrColRef = collection(db, 'hr_expenses');
+        unsubHr = onSnapshot(
+          hrColRef,
+          (querySnap) => {
+            if (!querySnap.empty) {
+              const remoteHrList: HrExpenseItem[] = [];
+              querySnap.forEach(docSnap => {
+                if (docSnap.exists()) {
+                  remoteHrList.push(docSnap.data() as HrExpenseItem);
+                }
+              });
+
+              if (remoteHrList.length > 0) {
+                setState(prev => {
+                  const currentMap = new Map<string, HrExpenseItem>();
+                  (prev.hrExpenses || []).forEach(h => currentMap.set(h.id, h));
+                  remoteHrList.forEach(h => currentMap.set(h.id, h));
+                  const merged = Array.from(currentMap.values()).sort(
+                    (a, b) => a.paymentDate.localeCompare(b.paymentDate)
+                  );
+                  const nextState = { ...prev, hrExpenses: merged };
+                  try {
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify(nextState));
+                  } catch (e) {
+                    console.error(e);
+                  }
+                  return nextState;
+                });
+              }
+            }
+          },
+          (error) => {
+            console.warn('Listener de hr_expenses info:', error.message);
+          }
+        );
+
+        // 3. Weekly Closures Collection Listener
         const closuresColRef = collection(db, 'weekly_closures');
         unsubClosures = onSnapshot(
           closuresColRef,
@@ -283,6 +302,7 @@ export function useFinancialStore() {
     return () => {
       if (unsubWorkspace) unsubWorkspace();
       if (unsubClosures) unsubClosures();
+      if (unsubHr) unsubHr();
     };
   }, [syncToCloud]);
 
@@ -864,51 +884,143 @@ export function useFinancialStore() {
   }, []);
 
   // HR Expenses Actions
-  const addHrExpense = useCallback((item: Omit<HrExpenseItem, 'id' | 'createdAt'>) => {
-    setState(prev => {
+  const addHrExpense = useCallback(
+    (item: Omit<HrExpenseItem, 'id' | 'createdAt'>) => {
+      const newId = 'hr-' + Date.now();
       const newItem: HrExpenseItem = {
         ...item,
-        id: 'hr-' + Date.now(),
+        id: newId,
         createdAt: new Date().toISOString(),
       };
-      return {
-        ...prev,
-        hrExpenses: [newItem, ...(prev.hrExpenses || [])],
-      };
-    });
-  }, []);
 
-  const updateHrExpense = useCallback((id: string, updated: Partial<HrExpenseItem>) => {
-    setState(prev => ({
-      ...prev,
-      hrExpenses: (prev.hrExpenses || []).map(exp => (exp.id === id ? { ...exp, ...updated } : exp)),
-    }));
-  }, []);
-
-  const removeHrExpense = useCallback((id: string) => {
-    setState(prev => ({
-      ...prev,
-      hrExpenses: (prev.hrExpenses || []).filter(exp => exp.id !== id),
-    }));
-  }, []);
-
-  const toggleHrExpenseStatus = useCallback((id: string) => {
-    setState(prev => ({
-      ...prev,
-      hrExpenses: (prev.hrExpenses || []).map(exp => {
-        if (exp.id !== id) return exp;
-        const newStatus = exp.status === 'paid' ? 'pending' : 'paid';
-        return {
-          ...exp,
-          status: newStatus,
-          paidAt: newStatus === 'paid' ? new Date().toISOString() : undefined,
+      setState(prev => {
+        const nextList = [newItem, ...(prev.hrExpenses || []).filter(e => e.id !== newId)];
+        const nextState = {
+          ...prev,
+          hrExpenses: nextList,
         };
-      }),
-    }));
-  }, []);
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(nextState));
+        } catch (e) {
+          console.error(e);
+        }
+
+        // Direct write to dedicated hr_expenses Firestore collection
+        if (isFirebaseConfigured) {
+          const expenseDocRef = doc(db, 'hr_expenses', newId);
+          setDoc(expenseDocRef, sanitizeForFirestore(newItem), { merge: true }).catch(err => {
+            console.error('Erro ao salvar em hr_expenses collection:', err);
+          });
+        }
+
+        syncToCloud(nextState);
+        return nextState;
+      });
+      return newItem;
+    },
+    [syncToCloud]
+  );
+
+  const updateHrExpense = useCallback(
+    (id: string, updated: Partial<HrExpenseItem>) => {
+      setState(prev => {
+        let updatedRecord: HrExpenseItem | null = null;
+        const nextList = (prev.hrExpenses || []).map(exp => {
+          if (exp.id !== id) return exp;
+          updatedRecord = { ...exp, ...updated };
+          return updatedRecord;
+        });
+
+        if (updatedRecord && isFirebaseConfigured) {
+          const expenseDocRef = doc(db, 'hr_expenses', id);
+          setDoc(expenseDocRef, sanitizeForFirestore(updatedRecord), { merge: true }).catch(err => {
+            console.error('Erro ao atualizar em hr_expenses collection:', err);
+          });
+        }
+
+        const nextState = {
+          ...prev,
+          hrExpenses: nextList,
+        };
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(nextState));
+        } catch (e) {
+          console.error(e);
+        }
+        syncToCloud(nextState);
+        return nextState;
+      });
+    },
+    [syncToCloud]
+  );
+
+  const removeHrExpense = useCallback(
+    (id: string) => {
+      setState(prev => {
+        const nextList = (prev.hrExpenses || []).filter(exp => exp.id !== id);
+        const nextState = {
+          ...prev,
+          hrExpenses: nextList,
+        };
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(nextState));
+        } catch (e) {
+          console.error(e);
+        }
+        if (isFirebaseConfigured) {
+          const expenseDocRef = doc(db, 'hr_expenses', id);
+          deleteDoc(expenseDocRef).catch(err => {
+            console.error('Erro ao excluir em hr_expenses collection:', err);
+          });
+        }
+        syncToCloud(nextState);
+        return nextState;
+      });
+    },
+    [syncToCloud]
+  );
+
+  const toggleHrExpenseStatus = useCallback(
+    (id: string) => {
+      setState(prev => {
+        let toggledRecord: HrExpenseItem | null = null;
+        const nextList = (prev.hrExpenses || []).map(exp => {
+          if (exp.id !== id) return exp;
+          const newStatus = exp.status === 'paid' ? 'pending' : 'paid';
+          toggledRecord = {
+            ...exp,
+            status: newStatus,
+            paidAt: newStatus === 'paid' ? new Date().toISOString() : undefined,
+          };
+          return toggledRecord;
+        });
+
+        if (toggledRecord && isFirebaseConfigured) {
+          const expenseDocRef = doc(db, 'hr_expenses', id);
+          setDoc(expenseDocRef, sanitizeForFirestore(toggledRecord), { merge: true }).catch(err => {
+            console.error('Erro ao atualizar status em hr_expenses collection:', err);
+          });
+        }
+
+        const nextState = {
+          ...prev,
+          hrExpenses: nextList,
+        };
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(nextState));
+        } catch (e) {
+          console.error(e);
+        }
+        syncToCloud(nextState);
+        return nextState;
+      });
+    },
+    [syncToCloud]
+  );
 
   const clearAllHrExpenses = useCallback(() => {
     setState(prev => {
+      const existingItems = prev.hrExpenses || [];
       const nextState = {
         ...prev,
         hrExpenses: [],
@@ -917,6 +1029,15 @@ export function useFinancialStore() {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(nextState));
       } catch (e) {
         console.error(e);
+      }
+      // Clean up dedicated collection documents in Firestore
+      if (isFirebaseConfigured && existingItems.length > 0) {
+        existingItems.forEach(item => {
+          const expenseDocRef = doc(db, 'hr_expenses', item.id);
+          deleteDoc(expenseDocRef).catch(err => {
+            console.warn('Erro ao deletar documento individual de hr_expenses:', err);
+          });
+        });
       }
       syncToCloud(nextState);
       return nextState;

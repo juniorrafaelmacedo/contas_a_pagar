@@ -8,6 +8,9 @@ service cloud.firestore {
     match /weekly_closures/{closureId} {
       allow read, write: if true;
     }
+    match /hr_expenses/{expenseId} {
+      allow read, write: if true;
+    }
     match /custom_notes/{noteId} {
       allow read, write: if true;
     }
