@@ -81,6 +81,8 @@ export function useFinancialStore() {
   );
   const [lastSyncTime, setLastSyncTime] = useState<string | null>(null);
   const isRemoteUpdateRef = useRef(false);
+  const isInitialCloudLoadedRef = useRef(false);
+  const hasLocalPendingChangesRef = useRef(false);
 
   const [state, setState] = useState<FinancialAssistantState>(() => {
     try {
@@ -134,7 +136,7 @@ export function useFinancialStore() {
         lastCompletedDate: stateToSync.lastCompletedDate || new Date().toISOString().split('T')[0],
         lastUpdated: new Date().toISOString(),
       });
-      await setDoc(workspaceRef, payload, { merge: true });
+      await setDoc(workspaceRef, payload);
       setSyncStatus('connected');
       setLastSyncTime(new Date().toLocaleTimeString('pt-BR'));
     } catch (error) {
@@ -159,6 +161,9 @@ export function useFinancialStore() {
             if (docSnap.exists()) {
               const cloudData = docSnap.data();
               isRemoteUpdateRef.current = true;
+              isInitialCloudLoadedRef.current = true;
+              hasLocalPendingChangesRef.current = false;
+
               setState(prev => {
                 const cloudHrList = Array.isArray(cloudData.hrExpenses)
                   ? sanitizeHrExpenses(cloudData.hrExpenses)
@@ -194,11 +199,12 @@ export function useFinancialStore() {
               });
               setTimeout(() => {
                 isRemoteUpdateRef.current = false;
-              }, 400);
+              }, 300);
               setSyncStatus('connected');
               setLastSyncTime(new Date().toLocaleTimeString('pt-BR'));
             } else {
               // Document does not exist in Firestore yet -> seed with current state
+              isInitialCloudLoadedRef.current = true;
               syncToCloud(state);
             }
           },
@@ -217,21 +223,17 @@ export function useFinancialStore() {
     };
   }, [syncToCloud]);
 
-  // Save to localStorage whenever state changes
+  // Debounced Auto-sync local changes to Firestore Cloud (only after initial load AND local change)
   useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    } catch (e) {
-      console.error('Falha ao salvar no localStorage:', e);
-    }
-  }, [state]);
+    if (!isFirebaseConfigured) return;
+    if (!isInitialCloudLoadedRef.current) return;
+    if (isRemoteUpdateRef.current) return;
+    if (!hasLocalPendingChangesRef.current) return;
 
-  // Debounced Auto-sync local changes to Firestore Cloud
-  useEffect(() => {
-    if (!isFirebaseConfigured || isRemoteUpdateRef.current) return;
     const timer = setTimeout(() => {
+      hasLocalPendingChangesRef.current = false;
       syncToCloud(state);
-    }, 400);
+    }, 300);
     return () => clearTimeout(timer);
   }, [state, syncToCloud]);
 
@@ -295,9 +297,23 @@ export function useFinancialStore() {
     [state.completedWeeklyByWeek, state.weeklyClosures, state.completedWeeklyIds]
   );
 
+  // Central local state modifier that safely flags local changes and persists to storage
+  const updateLocalState = useCallback((updater: (prev: FinancialAssistantState) => FinancialAssistantState) => {
+    hasLocalPendingChangesRef.current = true;
+    setState(prev => {
+      const nextState = updater(prev);
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(nextState));
+      } catch (e) {
+        console.error('Falha ao salvar no localStorage:', e);
+      }
+      return nextState;
+    });
+  }, []);
+
   // Actions for checklists
   const toggleDailyItem = useCallback((id: string) => {
-    setState(prev => {
+    updateLocalState(prev => {
       const exists = prev.completedDailyIds.includes(id);
       return {
         ...prev,
@@ -306,7 +322,7 @@ export function useFinancialStore() {
           : [...prev.completedDailyIds, id],
       };
     });
-  }, []);
+  }, [updateLocalState]);
 
   const toggleWeeklyItem = useCallback(
     (id: string, weekNumber?: number, year?: number): { success: boolean; isClosed?: boolean; reason?: string } => {
@@ -317,7 +333,7 @@ export function useFinancialStore() {
 
       let result: { success: boolean; isClosed?: boolean; reason?: string } = { success: true };
 
-      setState(prev => {
+      updateLocalState(prev => {
         // Check if week is locked / closed
         const closure = (prev.weeklyClosures || []).find(
           c => c.year === targetYear && c.weekNumber === targetWeek
@@ -376,7 +392,7 @@ export function useFinancialStore() {
           });
         }
 
-        const nextState: FinancialAssistantState = {
+        return {
           ...prev,
           completedWeeklyByWeek: byWeek,
           completedWeeklyIds:
@@ -385,22 +401,15 @@ export function useFinancialStore() {
               : prev.completedWeeklyIds,
           weeklyClosures: updatedClosures,
         };
-
-        try {
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(nextState));
-        } catch (e) {
-          console.error(e);
-        }
-        return nextState;
       });
 
       return result;
     },
-    []
+    [updateLocalState]
   );
 
   const toggleMonthlyItem = useCallback((id: string) => {
-    setState(prev => {
+    updateLocalState(prev => {
       const exists = prev.completedMonthlyIds.includes(id);
       return {
         ...prev,
@@ -409,14 +418,14 @@ export function useFinancialStore() {
           : [...prev.completedMonthlyIds, id],
       };
     });
-  }, []);
+  }, [updateLocalState]);
 
   const resetDailyChecklist = useCallback(() => {
-    setState(prev => ({
+    updateLocalState(prev => ({
       ...prev,
       completedDailyIds: [],
     }));
-  }, []);
+  }, [updateLocalState]);
 
   const resetWeeklyChecklist = useCallback((weekNumber?: number, year?: number) => {
     const currentISO = getISOWeekNumber(new Date());
@@ -424,7 +433,7 @@ export function useFinancialStore() {
     const targetWeek = weekNumber ?? currentISO.weekNumber;
     const weekKey = `${targetYear}_w${targetWeek}`;
 
-    setState(prev => {
+    updateLocalState(prev => {
       const closure = (prev.weeklyClosures || []).find(
         c => c.year === targetYear && c.weekNumber === targetWeek
       );
@@ -435,7 +444,7 @@ export function useFinancialStore() {
       const byWeek = { ...(prev.completedWeeklyByWeek || {}) };
       byWeek[weekKey] = [];
 
-      const nextState = {
+      return {
         ...prev,
         completedWeeklyByWeek: byWeek,
         completedWeeklyIds:
@@ -443,25 +452,19 @@ export function useFinancialStore() {
             ? []
             : prev.completedWeeklyIds,
       };
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(nextState));
-      } catch (e) {
-        console.error(e);
-      }
-      return nextState;
     });
-  }, []);
+  }, [updateLocalState]);
 
   const resetMonthlyChecklist = useCallback(() => {
-    setState(prev => ({
+    updateLocalState(prev => ({
       ...prev,
       completedMonthlyIds: [],
     }));
-  }, []);
+  }, [updateLocalState]);
 
   // Add Item actions
   const addDailyRoutine = useCallback((item: Omit<DailyRoutineItem, 'id' | 'order'>) => {
-    setState(prev => {
+    updateLocalState(prev => {
       const newItem: DailyRoutineItem = {
         ...item,
         id: 'daily-' + Date.now(),
@@ -472,10 +475,10 @@ export function useFinancialStore() {
         dailyRoutines: [...prev.dailyRoutines, newItem],
       };
     });
-  }, []);
+  }, [updateLocalState]);
 
   const addWeeklySchedule = useCallback((item: Omit<WeeklyScheduleItem, 'id'>) => {
-    setState(prev => {
+    updateLocalState(prev => {
       const newItem: WeeklyScheduleItem = {
         ...item,
         id: 'weekly-' + Date.now(),
@@ -485,10 +488,10 @@ export function useFinancialStore() {
         weeklySchedules: [...prev.weeklySchedules, newItem],
       };
     });
-  }, []);
+  }, [updateLocalState]);
 
   const addSpecialRule = useCallback((item: Omit<SpecialRuleItem, 'id'>) => {
-    setState(prev => {
+    updateLocalState(prev => {
       const newItem: SpecialRuleItem = {
         ...item,
         id: 'rule-' + Date.now(),
@@ -498,10 +501,10 @@ export function useFinancialStore() {
         specialRules: [newItem, ...prev.specialRules],
       };
     });
-  }, []);
+  }, [updateLocalState]);
 
   const addContact = useCallback((item: Omit<ContactItem, 'id'>) => {
-    setState(prev => {
+    updateLocalState(prev => {
       const newItem: ContactItem = {
         ...item,
         id: 'contact-' + Date.now(),
@@ -511,10 +514,10 @@ export function useFinancialStore() {
         contacts: [...prev.contacts, newItem],
       };
     });
-  }, []);
+  }, [updateLocalState]);
 
   const addBankAccount = useCallback((item: Omit<BankAccountItem, 'id'>) => {
-    setState(prev => {
+    updateLocalState(prev => {
       const newItem: BankAccountItem = {
         ...item,
         id: 'bank-' + Date.now(),
@@ -524,10 +527,10 @@ export function useFinancialStore() {
         bankAccounts: [...prev.bankAccounts, newItem],
       };
     });
-  }, []);
+  }, [updateLocalState]);
 
   const addFolderPath = useCallback((item: Omit<FolderPathItem, 'id'>) => {
-    setState(prev => {
+    updateLocalState(prev => {
       const newItem: FolderPathItem = {
         ...item,
         id: 'folder-' + Date.now(),
@@ -537,12 +540,12 @@ export function useFinancialStore() {
         folderPaths: [...prev.folderPaths, newItem],
       };
     });
-  }, []);
+  }, [updateLocalState]);
 
   // Guideline / Step management for Daily Routines
   const addDailyRoutineGuideline = useCallback((routineId: string, guidelineText: string) => {
     if (!guidelineText.trim()) return;
-    setState(prev => ({
+    updateLocalState(prev => ({
       ...prev,
       dailyRoutines: prev.dailyRoutines.map(r => {
         if (r.id !== routineId) return r;
@@ -553,10 +556,10 @@ export function useFinancialStore() {
         };
       }),
     }));
-  }, []);
+  }, [updateLocalState]);
 
   const removeDailyRoutineGuideline = useCallback((routineId: string, stepIndex: number) => {
-    setState(prev => ({
+    updateLocalState(prev => ({
       ...prev,
       dailyRoutines: prev.dailyRoutines.map(r => {
         if (r.id !== routineId) return r;
@@ -567,11 +570,11 @@ export function useFinancialStore() {
         };
       }),
     }));
-  }, []);
+  }, [updateLocalState]);
 
   const editDailyRoutineGuideline = useCallback((routineId: string, stepIndex: number, newText: string) => {
     if (!newText.trim()) return;
-    setState(prev => ({
+    updateLocalState(prev => ({
       ...prev,
       dailyRoutines: prev.dailyRoutines.map(r => {
         if (r.id !== routineId) return r;
@@ -582,19 +585,19 @@ export function useFinancialStore() {
         };
       }),
     }));
-  }, []);
+  }, [updateLocalState]);
 
   const updateDailyRoutine = useCallback((id: string, updated: Partial<DailyRoutineItem>) => {
-    setState(prev => ({
+    updateLocalState(prev => ({
       ...prev,
       dailyRoutines: prev.dailyRoutines.map(r => (r.id === id ? { ...r, ...updated } : r)),
     }));
-  }, []);
+  }, [updateLocalState]);
 
   // Guideline / Step management for Weekly Schedules
   const addWeeklyScheduleGuideline = useCallback((scheduleId: string, guidelineText: string) => {
     if (!guidelineText.trim()) return;
-    setState(prev => ({
+    updateLocalState(prev => ({
       ...prev,
       weeklySchedules: prev.weeklySchedules.map(w => {
         if (w.id !== scheduleId) return w;
@@ -605,10 +608,10 @@ export function useFinancialStore() {
         };
       }),
     }));
-  }, []);
+  }, [updateLocalState]);
 
   const removeWeeklyScheduleGuideline = useCallback((scheduleId: string, stepIndex: number) => {
-    setState(prev => ({
+    updateLocalState(prev => ({
       ...prev,
       weeklySchedules: prev.weeklySchedules.map(w => {
         if (w.id !== scheduleId) return w;
@@ -619,19 +622,19 @@ export function useFinancialStore() {
         };
       }),
     }));
-  }, []);
+  }, [updateLocalState]);
 
   const updateWeeklySchedule = useCallback((id: string, updated: Partial<WeeklyScheduleItem>) => {
-    setState(prev => ({
+    updateLocalState(prev => ({
       ...prev,
       weeklySchedules: prev.weeklySchedules.map(w => (w.id === id ? { ...w, ...updated } : w)),
     }));
-  }, []);
+  }, [updateLocalState]);
 
   // Guideline / Step management for Monthly Dues
   const addMonthlyDueGuideline = useCallback((dueId: string, guidelineText: string) => {
     if (!guidelineText.trim()) return;
-    setState(prev => ({
+    updateLocalState(prev => ({
       ...prev,
       monthlyDues: prev.monthlyDues.map(m => {
         if (m.id !== dueId) return m;
@@ -642,10 +645,10 @@ export function useFinancialStore() {
         };
       }),
     }));
-  }, []);
+  }, [updateLocalState]);
 
   const removeMonthlyDueGuideline = useCallback((dueId: string, stepIndex: number) => {
-    setState(prev => ({
+    updateLocalState(prev => ({
       ...prev,
       monthlyDues: prev.monthlyDues.map(m => {
         if (m.id !== dueId) return m;
@@ -656,24 +659,24 @@ export function useFinancialStore() {
         };
       }),
     }));
-  }, []);
+  }, [updateLocalState]);
 
   const updateMonthlyDue = useCallback((id: string, updated: Partial<MonthlyDueItem>) => {
-    setState(prev => ({
+    updateLocalState(prev => ({
       ...prev,
       monthlyDues: prev.monthlyDues.map(m => (m.id === id ? { ...m, ...updated } : m)),
     }));
-  }, []);
+  }, [updateLocalState]);
 
   const updateSpecialRule = useCallback((id: string, updated: Partial<SpecialRuleItem>) => {
-    setState(prev => ({
+    updateLocalState(prev => ({
       ...prev,
       specialRules: prev.specialRules.map(r => (r.id === id ? { ...r, ...updated } : r)),
     }));
-  }, []);
+  }, [updateLocalState]);
 
   const addMonthlyDue = useCallback((item: Omit<MonthlyDueItem, 'id'>) => {
-    setState(prev => {
+    updateLocalState(prev => {
       const newItem: MonthlyDueItem = {
         ...item,
         id: 'monthly-' + Date.now(),
@@ -683,81 +686,81 @@ export function useFinancialStore() {
         monthlyDues: [...prev.monthlyDues, newItem],
       };
     });
-  }, []);
+  }, [updateLocalState]);
 
   const removeMonthlyDue = useCallback((id: string) => {
-    setState(prev => ({
+    updateLocalState(prev => ({
       ...prev,
       monthlyDues: prev.monthlyDues.filter(m => m.id !== id),
       completedMonthlyIds: prev.completedMonthlyIds.filter(i => i !== id),
     }));
-  }, []);
+  }, [updateLocalState]);
 
   const removeBankAccount = useCallback((id: string) => {
-    setState(prev => ({
+    updateLocalState(prev => ({
       ...prev,
       bankAccounts: prev.bankAccounts.filter(b => b.id !== id),
     }));
-  }, []);
+  }, [updateLocalState]);
 
   const removeFolderPath = useCallback((id: string) => {
-    setState(prev => ({
+    updateLocalState(prev => ({
       ...prev,
       folderPaths: prev.folderPaths.filter(f => f.id !== id),
     }));
-  }, []);
+  }, [updateLocalState]);
 
   const updateBankAccount = useCallback((id: string, updated: Partial<BankAccountItem>) => {
-    setState(prev => ({
+    updateLocalState(prev => ({
       ...prev,
       bankAccounts: prev.bankAccounts.map(b => (b.id === id ? { ...b, ...updated } : b)),
     }));
-  }, []);
+  }, [updateLocalState]);
 
   const updateFolderPath = useCallback((id: string, updated: Partial<FolderPathItem>) => {
-    setState(prev => ({
+    updateLocalState(prev => ({
       ...prev,
       folderPaths: prev.folderPaths.map(f => (f.id === id ? { ...f, ...updated } : f)),
     }));
-  }, []);
+  }, [updateLocalState]);
 
   const updateContact = useCallback((id: string, updated: Partial<ContactItem>) => {
-    setState(prev => ({
+    updateLocalState(prev => ({
       ...prev,
       contacts: prev.contacts.map(c => (c.id === id ? { ...c, ...updated } : c)),
     }));
-  }, []);
+  }, [updateLocalState]);
 
   // Remove actions
   const removeSpecialRule = useCallback((id: string) => {
-    setState(prev => ({
+    updateLocalState(prev => ({
       ...prev,
       specialRules: prev.specialRules.filter(r => r.id !== id),
     }));
-  }, []);
+  }, [updateLocalState]);
 
   const removeDailyRoutine = useCallback((id: string) => {
-    setState(prev => ({
+    updateLocalState(prev => ({
       ...prev,
       dailyRoutines: prev.dailyRoutines.filter(r => r.id !== id),
       completedDailyIds: prev.completedDailyIds.filter(i => i !== id),
     }));
-  }, []);
+  }, [updateLocalState]);
 
   const removeWeeklySchedule = useCallback((id: string) => {
-    setState(prev => ({
+    updateLocalState(prev => ({
       ...prev,
       weeklySchedules: prev.weeklySchedules.filter(r => r.id !== id),
       completedWeeklyIds: prev.completedWeeklyIds.filter(i => i !== id),
     }));
-  }, []);
+  }, [updateLocalState]);
 
   const removeContact = useCallback((id: string) => {
-    setState(prev => ({
+    updateLocalState(prev => ({
       ...prev,
       contacts: prev.contacts.filter(c => c.id !== id),
     }));
-  }, []);
+  }, [updateLocalState]);
 
   // Expense Types Actions
   const addExpenseType = useCallback((item: Omit<ExpenseTypeItem, 'id'>) => {
@@ -765,34 +768,34 @@ export function useFinancialStore() {
       ...item,
       id: `exp-custom-${Date.now()}`,
     };
-    setState(prev => ({
+    updateLocalState(prev => ({
       ...prev,
       expenseTypes: [newItem, ...(prev.expenseTypes || [])],
     }));
-  }, []);
+  }, [updateLocalState]);
 
   const updateExpenseType = useCallback((id: string, updated: Partial<ExpenseTypeItem>) => {
-    setState(prev => ({
+    updateLocalState(prev => ({
       ...prev,
       expenseTypes: (prev.expenseTypes || []).map(exp => (exp.id === id ? { ...exp, ...updated } : exp)),
     }));
-  }, []);
+  }, [updateLocalState]);
 
   const removeExpenseType = useCallback((id: string) => {
-    setState(prev => ({
+    updateLocalState(prev => ({
       ...prev,
       expenseTypes: (prev.expenseTypes || []).filter(exp => exp.id !== id),
     }));
-  }, []);
+  }, [updateLocalState]);
 
   const resetExpenseTypesToDefault = useCallback(() => {
     if (window.confirm('Deseja restaurar a lista original de 74 tipos de despesas corporativas (PT/EN)?')) {
-      setState(prev => ({
+      updateLocalState(prev => ({
         ...prev,
         expenseTypes: INITIAL_STATE.expenseTypes,
       }));
     }
-  }, []);
+  }, [updateLocalState]);
 
   // HR Expenses Actions
   const addHrExpense = useCallback(
@@ -804,6 +807,7 @@ export function useFinancialStore() {
         createdAt: new Date().toISOString(),
       };
 
+      hasLocalPendingChangesRef.current = true;
       setState(prev => {
         const nextList = [newItem, ...(prev.hrExpenses || []).filter(e => e.id !== newId)];
         const nextState = {
@@ -815,15 +819,6 @@ export function useFinancialStore() {
         } catch (e) {
           console.error(e);
         }
-
-        // Direct write to dedicated hr_expenses Firestore collection
-        if (isFirebaseConfigured) {
-          const expenseDocRef = doc(db, 'hr_expenses', newId);
-          setDoc(expenseDocRef, sanitizeForFirestore(newItem), { merge: true }).catch(err => {
-            console.error('Erro ao salvar em hr_expenses collection:', err);
-          });
-        }
-
         syncToCloud(nextState);
         return nextState;
       });
@@ -834,20 +829,12 @@ export function useFinancialStore() {
 
   const updateHrExpense = useCallback(
     (id: string, updated: Partial<HrExpenseItem>) => {
+      hasLocalPendingChangesRef.current = true;
       setState(prev => {
-        let updatedRecord: HrExpenseItem | null = null;
         const nextList = (prev.hrExpenses || []).map(exp => {
           if (exp.id !== id) return exp;
-          updatedRecord = { ...exp, ...updated };
-          return updatedRecord;
+          return { ...exp, ...updated };
         });
-
-        if (updatedRecord && isFirebaseConfigured) {
-          const expenseDocRef = doc(db, 'hr_expenses', id);
-          setDoc(expenseDocRef, sanitizeForFirestore(updatedRecord), { merge: true }).catch(err => {
-            console.error('Erro ao atualizar em hr_expenses collection:', err);
-          });
-        }
 
         const nextState = {
           ...prev,
@@ -867,6 +854,7 @@ export function useFinancialStore() {
 
   const removeHrExpense = useCallback(
     (id: string) => {
+      hasLocalPendingChangesRef.current = true;
       setState(prev => {
         const nextList = (prev.hrExpenses || []).filter(exp => exp.id !== id);
         const nextState = {
@@ -878,12 +866,6 @@ export function useFinancialStore() {
         } catch (e) {
           console.error(e);
         }
-        if (isFirebaseConfigured) {
-          const expenseDocRef = doc(db, 'hr_expenses', id);
-          deleteDoc(expenseDocRef).catch(err => {
-            console.error('Erro ao excluir em hr_expenses collection:', err);
-          });
-        }
         syncToCloud(nextState);
         return nextState;
       });
@@ -893,27 +875,19 @@ export function useFinancialStore() {
 
   const toggleHrExpenseStatus = useCallback(
     (id: string) => {
+      hasLocalPendingChangesRef.current = true;
       setState(prev => {
-        let toggledRecord: HrExpenseItem | null = null;
-        const nextList = (prev.hrExpenses || []).map(exp => {
+        const nextList: HrExpenseItem[] = (prev.hrExpenses || []).map(exp => {
           if (exp.id !== id) return exp;
-          const newStatus = exp.status === 'paid' ? 'pending' : 'paid';
-          toggledRecord = {
+          const newStatus: HrExpenseItem['status'] = exp.status === 'paid' ? 'pending' : 'paid';
+          return {
             ...exp,
             status: newStatus,
             paidAt: newStatus === 'paid' ? new Date().toISOString() : undefined,
           };
-          return toggledRecord;
         });
 
-        if (toggledRecord && isFirebaseConfigured) {
-          const expenseDocRef = doc(db, 'hr_expenses', id);
-          setDoc(expenseDocRef, sanitizeForFirestore(toggledRecord), { merge: true }).catch(err => {
-            console.error('Erro ao atualizar status em hr_expenses collection:', err);
-          });
-        }
-
-        const nextState = {
+        const nextState: FinancialAssistantState = {
           ...prev,
           hrExpenses: nextList,
         };
@@ -930,8 +904,8 @@ export function useFinancialStore() {
   );
 
   const clearAllHrExpenses = useCallback(() => {
+    hasLocalPendingChangesRef.current = true;
     setState(prev => {
-      const existingItems = prev.hrExpenses || [];
       const nextState = {
         ...prev,
         hrExpenses: [],
@@ -940,15 +914,6 @@ export function useFinancialStore() {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(nextState));
       } catch (e) {
         console.error(e);
-      }
-      // Clean up dedicated collection documents in Firestore
-      if (isFirebaseConfigured && existingItems.length > 0) {
-        existingItems.forEach(item => {
-          const expenseDocRef = doc(db, 'hr_expenses', item.id);
-          deleteDoc(expenseDocRef).catch(err => {
-            console.warn('Erro ao deletar documento individual de hr_expenses:', err);
-          });
-        });
       }
       syncToCloud(nextState);
       return nextState;
@@ -968,6 +933,7 @@ export function useFinancialStore() {
         closedAt: now,
       };
 
+      hasLocalPendingChangesRef.current = true;
       setState(prev => {
         const existingList = prev.weeklyClosures || [];
         // Replace existing closure for the same year and weekNumber or prepend new
@@ -991,14 +957,6 @@ export function useFinancialStore() {
           console.error('Falha ao salvar fechamento no localStorage:', e);
         }
 
-        // Direct write to dedicated weekly_closures collection
-        if (isFirebaseConfigured) {
-          const closureDocRef = doc(db, 'weekly_closures', docId);
-          setDoc(closureDocRef, sanitizeForFirestore(newRecord), { merge: true }).catch(err => {
-            console.error('Erro ao salvar em weekly_closures collection:', err);
-          });
-        }
-
         // Sync to main workspace document
         syncToCloud(nextState);
         return nextState;
@@ -1011,8 +969,8 @@ export function useFinancialStore() {
   const reopenWeeklyClosure = useCallback(
     (year: number, weekNumber: number, userName?: string) => {
       const weekKey = `${year}_w${weekNumber}`;
-      const docId = `closure_${year}_w${weekNumber}`;
 
+      hasLocalPendingChangesRef.current = true;
       setState(prev => {
         const existing = (prev.weeklyClosures || []).find(
           c => c.year === year && c.weekNumber === weekNumber
@@ -1047,13 +1005,6 @@ export function useFinancialStore() {
           console.error(e);
         }
 
-        if (isFirebaseConfigured) {
-          const closureDocRef = doc(db, 'weekly_closures', existing.id || docId);
-          setDoc(closureDocRef, sanitizeForFirestore(updatedClosure), { merge: true }).catch(err => {
-            console.error('Erro ao reabrir semana no Firestore:', err);
-          });
-        }
-
         syncToCloud(nextState);
         return nextState;
       });
@@ -1063,8 +1014,7 @@ export function useFinancialStore() {
 
   const lockWeeklyClosure = useCallback(
     (year: number, weekNumber: number) => {
-      const docId = `closure_${year}_w${weekNumber}`;
-
+      hasLocalPendingChangesRef.current = true;
       setState(prev => {
         const existing = (prev.weeklyClosures || []).find(
           c => c.year === year && c.weekNumber === weekNumber
@@ -1091,13 +1041,6 @@ export function useFinancialStore() {
           console.error(e);
         }
 
-        if (isFirebaseConfigured) {
-          const closureDocRef = doc(db, 'weekly_closures', existing.id || docId);
-          setDoc(closureDocRef, sanitizeForFirestore(updatedClosure), { merge: true }).catch(err => {
-            console.error('Erro ao fechar semana no Firestore:', err);
-          });
-        }
-
         syncToCloud(nextState);
         return nextState;
       });
@@ -1106,6 +1049,7 @@ export function useFinancialStore() {
   );
 
   const updateWeeklyClosure = useCallback((id: string, updated: Partial<WeeklyClosureRecord>) => {
+    hasLocalPendingChangesRef.current = true;
     setState(prev => {
       const updatedClosures = (prev.weeklyClosures || []).map(c =>
         c.id === id ? { ...c, ...updated } : c
@@ -1120,19 +1064,13 @@ export function useFinancialStore() {
         console.error('Falha ao atualizar fechamento no localStorage:', e);
       }
 
-      if (isFirebaseConfigured) {
-        const closureDocRef = doc(db, 'weekly_closures', id);
-        setDoc(closureDocRef, sanitizeForFirestore(updated), { merge: true }).catch(err => {
-          console.error('Erro ao atualizar em weekly_closures collection:', err);
-        });
-      }
-
       syncToCloud(nextState);
       return nextState;
     });
   }, [syncToCloud]);
 
   const deleteWeeklyClosure = useCallback((id: string) => {
+    hasLocalPendingChangesRef.current = true;
     setState(prev => {
       const updatedClosures = (prev.weeklyClosures || []).filter(c => c.id !== id);
       const nextState = {
@@ -1143,13 +1081,6 @@ export function useFinancialStore() {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(nextState));
       } catch (e) {
         console.error('Falha ao excluir fechamento no localStorage:', e);
-      }
-
-      if (isFirebaseConfigured) {
-        const closureDocRef = doc(db, 'weekly_closures', id);
-        deleteDoc(closureDocRef).catch(err => {
-          console.error('Erro ao excluir em weekly_closures collection:', err);
-        });
       }
 
       syncToCloud(nextState);
