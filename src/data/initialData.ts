@@ -362,7 +362,7 @@ export const INITIAL_BANK_ACCOUNTS: BankAccountItem[] = [
   {
     id: 'bank-santander-guarulhos',
     bank: 'Banco Santander',
-    unit: 'Unidade Guarulhos (GRU)',
+    unit: 'Unidade Guarulhos (SP)',
     accountNumber: '13028945-8',
     purpose: 'Movimentação principal, fornecedores e contas de consumo da unidade Guarulhos.',
     alert: 'Atenção ao número da conta: 13028945-8',

@@ -60,6 +60,47 @@ const COMMON_EXPENSE_TYPES = [
   'Outros',
 ];
 
+export interface KnownHrBankAccount {
+  id: 'santander-gravatai' | 'santander-guarulhos';
+  bank: string;
+  unit: string;
+  accountNumber: string;
+  formattedValue: string;
+  badgeLabel: string;
+}
+
+export const SANTANDER_GRAVATAI: KnownHrBankAccount = {
+  id: 'santander-gravatai',
+  bank: 'Banco Santander',
+  unit: 'Unidade Gravataí (RS)',
+  accountNumber: '13001312-5',
+  formattedValue: 'Banco Santander - Unidade Gravataí (RS) • C/C: 13001312-5',
+  badgeLabel: 'Gravataí (RS)',
+};
+
+export const SANTANDER_GUARULHOS: KnownHrBankAccount = {
+  id: 'santander-guarulhos',
+  bank: 'Banco Santander',
+  unit: 'Unidade Guarulhos (SP)',
+  accountNumber: '13028945-8',
+  formattedValue: 'Banco Santander - Unidade Guarulhos (SP) • C/C: 13028945-8',
+  badgeLabel: 'Guarulhos (SP)',
+};
+
+export const matchPredefinedAccount = (
+  accountStr?: string
+): 'santander-gravatai' | 'santander-guarulhos' | 'custom' => {
+  if (!accountStr) return 'santander-gravatai';
+  const norm = accountStr.toLowerCase();
+  if (norm.includes('13001312') || (norm.includes('gravata') && norm.includes('santander'))) {
+    return 'santander-gravatai';
+  }
+  if (norm.includes('13028945') || (norm.includes('guarulhos') && norm.includes('santander'))) {
+    return 'santander-guarulhos';
+  }
+  return 'custom';
+};
+
 export const HrExpensesView: React.FC<HrExpensesViewProps> = ({
   hrExpenses,
   bankAccounts = [],
@@ -73,6 +114,7 @@ export const HrExpensesView: React.FC<HrExpensesViewProps> = ({
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'pending' | 'paid'>('all');
   const [typeFilter, setTypeFilter] = useState<string>('all');
+  const [bankFilter, setBankFilter] = useState<'all' | 'santander-gravatai' | 'santander-guarulhos' | 'other'>('all');
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingExpense, setEditingExpense] = useState<HrExpenseItem | null>(null);
 
@@ -83,7 +125,8 @@ export const HrExpensesView: React.FC<HrExpensesViewProps> = ({
   const [customType, setCustomType] = useState('');
   const [employeeName, setEmployeeName] = useState('');
   const [description, setDescription] = useState('');
-  const [bankAccount, setBankAccount] = useState('Itaú - Operacional Gravataí');
+  const [selectedBankMode, setSelectedBankMode] = useState<'santander-gravatai' | 'santander-guarulhos' | 'custom'>('santander-gravatai');
+  const [bankAccount, setBankAccount] = useState(SANTANDER_GRAVATAI.formattedValue);
   const [status, setStatus] = useState<'pending' | 'scheduled' | 'paid'>('pending');
   const [notes, setNotes] = useState('');
 
@@ -115,7 +158,7 @@ export const HrExpensesView: React.FC<HrExpensesViewProps> = ({
     };
   }, [paymentDate]);
 
-  const openAddModal = (presetDate?: string, presetType?: string) => {
+  const openAddModal = (presetDate?: string, presetType?: string, presetBank?: 'santander-gravatai' | 'santander-guarulhos') => {
     setEditingExpense(null);
     setPaymentDate(presetDate || new Date().toISOString().split('T')[0]);
     setAmountStr('');
@@ -123,7 +166,13 @@ export const HrExpensesView: React.FC<HrExpensesViewProps> = ({
     setCustomType('');
     setEmployeeName('');
     setDescription('');
-    setBankAccount(bankAccounts[0]?.bank ? `${bankAccounts[0].bank} - ${bankAccounts[0].unit}` : 'Itaú - Operacional Gravataí');
+    const initialBankMode = presetBank || 'santander-gravatai';
+    setSelectedBankMode(initialBankMode);
+    setBankAccount(
+      initialBankMode === 'santander-gravatai'
+        ? SANTANDER_GRAVATAI.formattedValue
+        : SANTANDER_GUARULHOS.formattedValue
+    );
     setStatus('pending');
     setNotes('');
     setIsModalOpen(true);
@@ -142,7 +191,17 @@ export const HrExpensesView: React.FC<HrExpensesViewProps> = ({
     }
     setEmployeeName(item.employeeName || '');
     setDescription(item.description || '');
-    setBankAccount(item.bankAccount || '');
+
+    const matchedBank = matchPredefinedAccount(item.bankAccount);
+    setSelectedBankMode(matchedBank);
+    if (matchedBank === 'santander-gravatai') {
+      setBankAccount(SANTANDER_GRAVATAI.formattedValue);
+    } else if (matchedBank === 'santander-guarulhos') {
+      setBankAccount(SANTANDER_GUARULHOS.formattedValue);
+    } else {
+      setBankAccount(item.bankAccount || '');
+    }
+
     setStatus(item.status as any);
     setNotes(item.notes || '');
     setIsModalOpen(true);
@@ -162,6 +221,13 @@ export const HrExpensesView: React.FC<HrExpensesViewProps> = ({
 
     const finalType = expenseType === 'Outros' && customType.trim() ? customType.trim() : expenseType;
 
+    let finalBankAccount = bankAccount.trim();
+    if (selectedBankMode === 'santander-gravatai') {
+      finalBankAccount = SANTANDER_GRAVATAI.formattedValue;
+    } else if (selectedBankMode === 'santander-guarulhos') {
+      finalBankAccount = SANTANDER_GUARULHOS.formattedValue;
+    }
+
     if (editingExpense) {
       onUpdateHrExpense(editingExpense.id, {
         paymentDate,
@@ -169,7 +235,7 @@ export const HrExpensesView: React.FC<HrExpensesViewProps> = ({
         expenseType: finalType,
         employeeName: employeeName.trim() || undefined,
         description: description.trim() || undefined,
-        bankAccount: bankAccount.trim() || undefined,
+        bankAccount: finalBankAccount || undefined,
         status,
         notes: notes.trim() || undefined,
         paidAt: status === 'paid' ? editingExpense.paidAt || new Date().toISOString() : undefined,
@@ -181,7 +247,7 @@ export const HrExpensesView: React.FC<HrExpensesViewProps> = ({
         expenseType: finalType,
         employeeName: employeeName.trim() || undefined,
         description: description.trim() || undefined,
-        bankAccount: bankAccount.trim() || undefined,
+        bankAccount: finalBankAccount || undefined,
         status,
         notes: notes.trim() || undefined,
       });
@@ -214,12 +280,30 @@ export const HrExpensesView: React.FC<HrExpensesViewProps> = ({
       if (typeFilter !== 'all') {
         if (item.expenseType !== typeFilter) return false;
       }
+      // Bank filter
+      if (bankFilter !== 'all') {
+        const acc = item.bankAccount?.toLowerCase() || '';
+        if (bankFilter === 'santander-gravatai') {
+          if (!acc.includes('13001312') && !(acc.includes('gravata') && acc.includes('santander'))) return false;
+        } else if (bankFilter === 'santander-guarulhos') {
+          if (!acc.includes('13028945') && !(acc.includes('guarulhos') && acc.includes('santander'))) return false;
+        } else if (bankFilter === 'other') {
+          if (
+            acc.includes('13001312') ||
+            (acc.includes('gravata') && acc.includes('santander')) ||
+            acc.includes('13028945') ||
+            (acc.includes('guarulhos') && acc.includes('santander'))
+          ) {
+            return false;
+          }
+        }
+      }
       return true;
     }).sort((a, b) => {
       // Sort by paymentDate ascending
       return a.paymentDate.localeCompare(b.paymentDate);
     });
-  }, [hrExpenses, searchQuery, statusFilter, typeFilter]);
+  }, [hrExpenses, searchQuery, statusFilter, typeFilter, bankFilter]);
 
   // Totals calculations
   const stats = useMemo(() => {
@@ -430,6 +514,18 @@ export const HrExpensesView: React.FC<HrExpensesViewProps> = ({
               </option>
             ))}
           </select>
+
+          {/* Bank Account Filter */}
+          <select
+            value={bankFilter}
+            onChange={e => setBankFilter(e.target.value as any)}
+            className="bg-[#1c1c1c] text-xs font-medium text-zinc-300 border border-[#2c2c2c] rounded-xl px-3 py-1.5 focus:outline-none focus:border-teal-500"
+          >
+            <option value="all">Todas as Contas Bancárias</option>
+            <option value="santander-gravatai">Santander - Gravataí (RS) [13001312-5]</option>
+            <option value="santander-guarulhos">Santander - Guarulhos (SP) [13028945-8]</option>
+            <option value="other">Outras Contas</option>
+          </select>
         </div>
 
         {/* Search */}
@@ -564,12 +660,42 @@ export const HrExpensesView: React.FC<HrExpensesViewProps> = ({
 
                     {/* Bank / Metadata Footer */}
                     <div className="flex items-center gap-3 text-xs text-zinc-400 flex-wrap pt-1">
-                      {item.bankAccount && (
-                        <span className="flex items-center gap-1">
-                          <Building className="w-3.5 h-3.5 text-zinc-500" />
-                          <span>Conta: <strong className="text-zinc-300">{item.bankAccount}</strong></span>
-                        </span>
-                      )}
+                      {item.bankAccount && (() => {
+                        const norm = item.bankAccount.toLowerCase();
+                        const isGravatai = norm.includes('13001312') || (norm.includes('gravata') && norm.includes('santander'));
+                        const isGuarulhos = norm.includes('13028945') || (norm.includes('guarulhos') && norm.includes('santander'));
+
+                        if (isGravatai) {
+                          return (
+                            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-red-950/40 text-red-200 border border-red-800/50 text-xs">
+                              <span className="w-2 h-2 rounded-full bg-red-500 shrink-0" />
+                              <span className="font-semibold text-white">Santander Gravataí (RS)</span>
+                              <span className="font-mono text-[11px] font-bold text-red-200 bg-red-900/60 px-1.5 py-0.5 rounded border border-red-700/60">
+                                C/C: 13001312-5
+                              </span>
+                            </span>
+                          );
+                        }
+
+                        if (isGuarulhos) {
+                          return (
+                            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-red-950/40 text-red-200 border border-red-800/50 text-xs">
+                              <span className="w-2 h-2 rounded-full bg-red-500 shrink-0" />
+                              <span className="font-semibold text-white">Santander Guarulhos (SP)</span>
+                              <span className="font-mono text-[11px] font-bold text-red-200 bg-red-900/60 px-1.5 py-0.5 rounded border border-red-700/60">
+                                C/C: 13028945-8
+                              </span>
+                            </span>
+                          );
+                        }
+
+                        return (
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#202020] text-zinc-300 border border-[#333] text-xs">
+                            <Building className="w-3.5 h-3.5 text-zinc-500 shrink-0" />
+                            <span>Conta: <strong className="text-white">{item.bankAccount}</strong></span>
+                          </span>
+                        );
+                      })()}
                       {period && (
                         <span className="text-zinc-500 font-mono text-[11px]">
                           Período da Semana: {period.formattedRange}
@@ -750,18 +876,193 @@ export const HrExpensesView: React.FC<HrExpensesViewProps> = ({
                 />
               </div>
 
-              {/* Conta Bancária */}
-              <div>
-                <label className="block text-xs font-semibold text-zinc-300 mb-1.5">
-                  Conta Bancária Debitada
-                </label>
-                <input
-                  type="text"
-                  placeholder="Ex: Itaú - Operacional Gravataí"
-                  value={bankAccount}
-                  onChange={e => setBankAccount(e.target.value)}
-                  className="w-full px-3 py-2 text-xs bg-[#1b1b1b] border border-[#303030] rounded-xl text-white placeholder-zinc-600 focus:outline-none focus:border-teal-500"
-                />
+              {/* Conta Bancária Debitada */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <label className="block text-xs font-semibold text-zinc-300">
+                    Conta Bancária Debitada <span className="text-rose-400">*</span>
+                  </label>
+                  <span className="text-[11px] text-zinc-400">
+                    Selecione a Unidade Santander
+                  </span>
+                </div>
+
+                {/* Santander Quick Cards */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  {/* Card 1: Santander Gravataí (RS) */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedBankMode('santander-gravatai');
+                      setBankAccount(SANTANDER_GRAVATAI.formattedValue);
+                    }}
+                    className={`p-3 rounded-xl border text-left transition-all relative flex flex-col justify-between gap-2.5 ${
+                      selectedBankMode === 'santander-gravatai'
+                        ? 'bg-red-950/40 border-red-500 shadow-md ring-1 ring-red-500/60'
+                        : 'bg-[#181818] border-[#2c2c2c] hover:border-zinc-500 hover:bg-[#1e1e1e]'
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <div className="w-6 h-6 rounded-lg bg-red-600 flex items-center justify-center text-white font-black text-[11px] shadow-xs">
+                          S
+                        </div>
+                        <div>
+                          <div className="text-xs font-bold text-white leading-tight">
+                            Banco Santander
+                          </div>
+                          <div className="text-[11px] font-medium text-red-300">
+                            Unidade Gravataí (RS)
+                          </div>
+                        </div>
+                      </div>
+                      {selectedBankMode === 'santander-gravatai' && (
+                        <span className="p-0.5 rounded-full bg-red-500 text-white shadow-xs">
+                          <Check className="w-3.5 h-3.5" />
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="pt-1.5 border-t border-red-900/30 flex items-center justify-between">
+                      <span className="text-[10px] text-zinc-400">Nº da Conta:</span>
+                      <span className="font-mono text-xs font-bold text-red-200 bg-red-950/90 px-2 py-0.5 rounded-md border border-red-800/70">
+                        13001312-5
+                      </span>
+                    </div>
+                  </button>
+
+                  {/* Card 2: Santander Guarulhos (SP) */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedBankMode('santander-guarulhos');
+                      setBankAccount(SANTANDER_GUARULHOS.formattedValue);
+                    }}
+                    className={`p-3 rounded-xl border text-left transition-all relative flex flex-col justify-between gap-2.5 ${
+                      selectedBankMode === 'santander-guarulhos'
+                        ? 'bg-red-950/40 border-red-500 shadow-md ring-1 ring-red-500/60'
+                        : 'bg-[#181818] border-[#2c2c2c] hover:border-zinc-500 hover:bg-[#1e1e1e]'
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <div className="w-6 h-6 rounded-lg bg-red-600 flex items-center justify-center text-white font-black text-[11px] shadow-xs">
+                          S
+                        </div>
+                        <div>
+                          <div className="text-xs font-bold text-white leading-tight">
+                            Banco Santander
+                          </div>
+                          <div className="text-[11px] font-medium text-red-300">
+                            Unidade Guarulhos (SP)
+                          </div>
+                        </div>
+                      </div>
+                      {selectedBankMode === 'santander-guarulhos' && (
+                        <span className="p-0.5 rounded-full bg-red-500 text-white shadow-xs">
+                          <Check className="w-3.5 h-3.5" />
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="pt-1.5 border-t border-red-900/30 flex items-center justify-between">
+                      <span className="text-[10px] text-zinc-400">Nº da Conta:</span>
+                      <span className="font-mono text-xs font-bold text-red-200 bg-red-950/90 px-2 py-0.5 rounded-md border border-red-800/70">
+                        13028945-8
+                      </span>
+                    </div>
+                  </button>
+                </div>
+
+                {/* Active Selection Details Banner */}
+                {selectedBankMode === 'santander-gravatai' && (
+                  <div className="p-2.5 rounded-xl bg-red-950/30 border border-red-900/50 flex items-center justify-between text-xs">
+                    <div className="flex items-center gap-2">
+                      <Building className="w-4 h-4 text-red-400 shrink-0" />
+                      <span className="text-zinc-300">
+                        Débito: <strong className="text-white">Banco Santander - Unidade Gravataí (RS)</strong>
+                      </span>
+                    </div>
+                    <span className="font-mono text-xs font-bold text-red-300 bg-red-900/40 px-2 py-0.5 rounded border border-red-800/60">
+                      C/C: 13001312-5
+                    </span>
+                  </div>
+                )}
+
+                {selectedBankMode === 'santander-guarulhos' && (
+                  <div className="p-2.5 rounded-xl bg-red-950/30 border border-red-900/50 flex items-center justify-between text-xs">
+                    <div className="flex items-center gap-2">
+                      <Building className="w-4 h-4 text-red-400 shrink-0" />
+                      <span className="text-zinc-300">
+                        Débito: <strong className="text-white">Banco Santander - Unidade Guarulhos (SP)</strong>
+                      </span>
+                    </div>
+                    <span className="font-mono text-xs font-bold text-red-300 bg-red-900/40 px-2 py-0.5 rounded border border-red-800/60">
+                      C/C: 13028945-8
+                    </span>
+                  </div>
+                )}
+
+                {/* Option for custom / other banks */}
+                <div className="pt-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (selectedBankMode === 'custom') {
+                        setSelectedBankMode('santander-gravatai');
+                        setBankAccount(SANTANDER_GRAVATAI.formattedValue);
+                      } else {
+                        setSelectedBankMode('custom');
+                        setBankAccount('');
+                      }
+                    }}
+                    className="text-xs text-zinc-400 hover:text-white flex items-center gap-1 transition-colors"
+                  >
+                    <span>{selectedBankMode === 'custom' ? '← Voltar para seleção Santander' : '+ Utilizar outra conta bancária ou personalizada'}</span>
+                  </button>
+
+                  {selectedBankMode === 'custom' && (
+                    <div className="mt-2 space-y-2 p-3 bg-[#181818] border border-[#303030] rounded-xl">
+                      {bankAccounts.length > 0 && (
+                        <div>
+                          <label className="block text-[11px] font-medium text-zinc-400 mb-1">
+                            Outras contas cadastradas no sistema:
+                          </label>
+                          <select
+                            onChange={e => {
+                              if (e.target.value) {
+                                setBankAccount(e.target.value);
+                              }
+                            }}
+                            className="w-full px-3 py-1.5 text-xs bg-[#121212] border border-[#2c2c2c] rounded-lg text-white"
+                          >
+                            <option value="">Selecione uma conta cadastrada...</option>
+                            {bankAccounts.map(b => (
+                              <option
+                                key={b.id}
+                                value={`${b.bank} - ${b.unit}${b.accountNumber ? ` • C/C: ${b.accountNumber}` : ''}`}
+                              >
+                                {b.bank} - {b.unit} {b.accountNumber ? `(Conta: ${b.accountNumber})` : ''}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      )}
+                      <div>
+                        <label className="block text-[11px] font-medium text-zinc-400 mb-1">
+                          Conta bancária debitada (Personalizada):
+                        </label>
+                        <input
+                          type="text"
+                          placeholder="Ex: Banco Itaú - Agência 0123 C/C 45678-9"
+                          value={bankAccount}
+                          onChange={e => setBankAccount(e.target.value)}
+                          className="w-full px-3 py-2 text-xs bg-[#121212] border border-[#2c2c2c] rounded-lg text-white placeholder-zinc-600 focus:outline-none focus:border-teal-500"
+                        />
+                      </div>
+                    </div>
+                  )}
+                </div>
               </div>
 
               {/* Status */}

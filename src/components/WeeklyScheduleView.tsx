@@ -659,12 +659,46 @@ export const WeeklyScheduleView: React.FC<WeeklyScheduleViewProps> = ({
                       <span>{item.description || item.notes || 'Sem descrição adicional'}</span>
                     </div>
 
-                    {item.bankAccount && (
-                      <div className="text-[11px] text-zinc-400 flex items-center gap-1">
-                        <Building className="w-3 h-3 text-zinc-500" />
-                        <span>Débito em: <strong className="text-zinc-300">{item.bankAccount}</strong></span>
-                      </div>
-                    )}
+                    {item.bankAccount && (() => {
+                      const norm = item.bankAccount.toLowerCase();
+                      const isGravatai = norm.includes('13001312') || (norm.includes('gravata') && norm.includes('santander'));
+                      const isGuarulhos = norm.includes('13028945') || (norm.includes('guarulhos') && norm.includes('santander'));
+
+                      if (isGravatai) {
+                        return (
+                          <div className="text-[11px] flex items-center gap-1.5 flex-wrap">
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-red-950/40 text-red-200 border border-red-800/40 font-medium">
+                              <span className="w-1.5 h-1.5 rounded-full bg-red-500" />
+                              <span>Santander Gravataí (RS)</span>
+                              <span className="font-mono text-[10px] font-bold text-red-300 bg-red-900/60 px-1 rounded">
+                                C/C: 13001312-5
+                              </span>
+                            </span>
+                          </div>
+                        );
+                      }
+
+                      if (isGuarulhos) {
+                        return (
+                          <div className="text-[11px] flex items-center gap-1.5 flex-wrap">
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-red-950/40 text-red-200 border border-red-800/40 font-medium">
+                              <span className="w-1.5 h-1.5 rounded-full bg-red-500" />
+                              <span>Santander Guarulhos (SP)</span>
+                              <span className="font-mono text-[10px] font-bold text-red-300 bg-red-900/60 px-1 rounded">
+                                C/C: 13028945-8
+                              </span>
+                            </span>
+                          </div>
+                        );
+                      }
+
+                      return (
+                        <div className="text-[11px] text-zinc-400 flex items-center gap-1">
+                          <Building className="w-3 h-3 text-zinc-500" />
+                          <span>Débito em: <strong className="text-zinc-300">{item.bankAccount}</strong></span>
+                        </div>
+                      );
+                    })()}
                   </div>
 
                   <div className="flex items-center justify-between sm:justify-end gap-3 border-t sm:border-t-0 border-[#252525] pt-2 sm:pt-0">
@@ -1006,12 +1040,46 @@ export const WeeklyScheduleView: React.FC<WeeklyScheduleViewProps> = ({
                               </span>
                             </div>
 
-                            {hrItem.bankAccount && (
-                              <div className="text-xs text-zinc-400 flex items-center gap-1.5">
-                                <Building className="w-3.5 h-3.5 text-zinc-500" />
-                                <span>Débito programado na conta: <strong className="text-zinc-200">{hrItem.bankAccount}</strong></span>
-                              </div>
-                            )}
+                            {hrItem.bankAccount && (() => {
+                              const norm = hrItem.bankAccount.toLowerCase();
+                              const isGravatai = norm.includes('13001312') || (norm.includes('gravata') && norm.includes('santander'));
+                              const isGuarulhos = norm.includes('13028945') || (norm.includes('guarulhos') && norm.includes('santander'));
+
+                              if (isGravatai) {
+                                return (
+                                  <div className="text-xs flex items-center gap-1.5 flex-wrap">
+                                    <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-red-950/40 text-red-200 border border-red-800/40 font-medium">
+                                      <span className="w-1.5 h-1.5 rounded-full bg-red-500" />
+                                      <span className="font-semibold text-white">Santander Gravataí (RS)</span>
+                                      <span className="font-mono text-[11px] font-bold text-red-300 bg-red-900/60 px-1.5 py-0.2 rounded">
+                                        C/C: 13001312-5
+                                      </span>
+                                    </span>
+                                  </div>
+                                );
+                              }
+
+                              if (isGuarulhos) {
+                                return (
+                                  <div className="text-xs flex items-center gap-1.5 flex-wrap">
+                                    <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-red-950/40 text-red-200 border border-red-800/40 font-medium">
+                                      <span className="w-1.5 h-1.5 rounded-full bg-red-500" />
+                                      <span className="font-semibold text-white">Santander Guarulhos (SP)</span>
+                                      <span className="font-mono text-[11px] font-bold text-red-300 bg-red-900/60 px-1.5 py-0.2 rounded">
+                                        C/C: 13028945-8
+                                      </span>
+                                    </span>
+                                  </div>
+                                );
+                              }
+
+                              return (
+                                <div className="text-xs text-zinc-400 flex items-center gap-1.5">
+                                  <Building className="w-3.5 h-3.5 text-zinc-500" />
+                                  <span>Débito na conta: <strong className="text-zinc-200">{hrItem.bankAccount}</strong></span>
+                                </div>
+                              );
+                            })()}
                           </div>
 
                           <div className="flex items-center justify-between md:justify-end gap-4 border-t md:border-t-0 border-[#2a241e] pt-2.5 md:pt-0">
