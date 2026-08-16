@@ -143,17 +143,15 @@ export function useFinancialStore() {
     }
   }, []);
 
-  // Real-time Firestore Listeners (Workspace, HR Expenses, and Dedicated Collections)
+  // Real-time Firestore Listeners (Unified Workspace)
   useEffect(() => {
     if (!isFirebaseConfigured) return;
 
     let unsubWorkspace: (() => void) | undefined;
-    let unsubClosures: (() => void) | undefined;
-    let unsubHr: (() => void) | undefined;
 
     initFirebaseAuth()
       .then(() => {
-        // 1. Workspace Listener
+        // Unified Workspace Listener
         const workspaceRef = doc(db, 'treasury_workspace', WORKSPACE_DOC_ID);
         unsubWorkspace = onSnapshot(
           workspaceRef,
@@ -162,14 +160,9 @@ export function useFinancialStore() {
               const cloudData = docSnap.data();
               isRemoteUpdateRef.current = true;
               setState(prev => {
-                const cloudHrList = Array.isArray(cloudData.hrExpenses) ? sanitizeHrExpenses(cloudData.hrExpenses) : [];
-                // Merge cloud HR expenses with current local items to prevent dropping unsynced items
-                const hrMap = new Map<string, HrExpenseItem>();
-                (prev.hrExpenses || []).forEach(h => hrMap.set(h.id, h));
-                cloudHrList.forEach(h => hrMap.set(h.id, h));
-                const mergedHrExpenses = Array.from(hrMap.values()).sort(
-                  (a, b) => a.paymentDate.localeCompare(b.paymentDate)
-                );
+                const cloudHrList = Array.isArray(cloudData.hrExpenses)
+                  ? sanitizeHrExpenses(cloudData.hrExpenses)
+                  : [];
 
                 const nextState: FinancialAssistantState = {
                   ...prev,
@@ -181,7 +174,7 @@ export function useFinancialStore() {
                   bankAccounts: cloudData.bankAccounts || prev.bankAccounts,
                   folderPaths: mergeWithStandardFolders(cloudData.folderPaths || prev.folderPaths),
                   expenseTypes: cloudData.expenseTypes || prev.expenseTypes,
-                  hrExpenses: mergedHrExpenses,
+                  hrExpenses: cloudHrList,
                   completedDailyIds: Array.isArray(cloudData.completedDailyIds) ? cloudData.completedDailyIds : prev.completedDailyIds,
                   completedWeeklyIds: Array.isArray(cloudData.completedWeeklyIds) ? cloudData.completedWeeklyIds : prev.completedWeeklyIds,
                   completedWeeklyByWeek: cloudData.completedWeeklyByWeek || prev.completedWeeklyByWeek || {},
@@ -214,86 +207,6 @@ export function useFinancialStore() {
             setSyncStatus('offline');
           }
         );
-
-        // 2. HR Expenses Collection Listener
-        const hrColRef = collection(db, 'hr_expenses');
-        unsubHr = onSnapshot(
-          hrColRef,
-          (querySnap) => {
-            if (!querySnap.empty) {
-              const remoteHrList: HrExpenseItem[] = [];
-              querySnap.forEach(docSnap => {
-                if (docSnap.exists()) {
-                  remoteHrList.push(docSnap.data() as HrExpenseItem);
-                }
-              });
-
-              if (remoteHrList.length > 0) {
-                setState(prev => {
-                  const currentMap = new Map<string, HrExpenseItem>();
-                  (prev.hrExpenses || []).forEach(h => currentMap.set(h.id, h));
-                  remoteHrList.forEach(h => currentMap.set(h.id, h));
-                  const merged = Array.from(currentMap.values()).sort(
-                    (a, b) => a.paymentDate.localeCompare(b.paymentDate)
-                  );
-                  const nextState = { ...prev, hrExpenses: merged };
-                  try {
-                    localStorage.setItem(STORAGE_KEY, JSON.stringify(nextState));
-                  } catch (e) {
-                    console.error(e);
-                  }
-                  return nextState;
-                });
-              }
-            }
-          },
-          (error) => {
-            console.warn('Listener de hr_expenses info:', error.message);
-          }
-        );
-
-        // 3. Weekly Closures Collection Listener
-        const closuresColRef = collection(db, 'weekly_closures');
-        unsubClosures = onSnapshot(
-          closuresColRef,
-          (querySnap) => {
-            if (!querySnap.empty) {
-              const remoteClosures: WeeklyClosureRecord[] = [];
-              querySnap.forEach(docSnap => {
-                if (docSnap.exists()) {
-                  remoteClosures.push(docSnap.data() as WeeklyClosureRecord);
-                }
-              });
-
-              if (remoteClosures.length > 0) {
-                setState(prev => {
-                  const currentMap = new Map<string, WeeklyClosureRecord>();
-                  (prev.weeklyClosures || []).forEach(c => {
-                    const key = `${c.year}_w${c.weekNumber}`;
-                    currentMap.set(key, c);
-                  });
-                  remoteClosures.forEach(c => {
-                    const key = `${c.year}_w${c.weekNumber}`;
-                    currentMap.set(key, c);
-                  });
-                  const merged = Array.from(currentMap.values()).sort(
-                    (a, b) => b.weekNumber - a.weekNumber
-                  );
-                  const nextState = { ...prev, weeklyClosures: merged };
-                  try {
-                    localStorage.setItem(STORAGE_KEY, JSON.stringify(nextState));
-                  } catch (e) {
-                    console.error(e);
-                  }
-                  return nextState;
-                });
-              }
-            }
-          },
-          (error) => {
-            console.warn('Listener de weekly_closures info:', error.message);
-          }
-        );
       })
       .catch((err) => {
         console.error('Erro ao inicializar Firebase Auth:', err);
@@ -301,8 +214,6 @@ export function useFinancialStore() {
 
     return () => {
       if (unsubWorkspace) unsubWorkspace();
-      if (unsubClosures) unsubClosures();
-      if (unsubHr) unsubHr();
     };
   }, [syncToCloud]);
 
