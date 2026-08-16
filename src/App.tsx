@@ -16,7 +16,7 @@ import { AiAssistantDrawer } from './components/AiAssistantDrawer';
 import { LoginScreen } from './components/LoginScreen';
 import { UserProfile } from './types';
 import { getISOWeekNumber, getWeekPeriodInfo } from './utils/weekUtils';
-import { Search, Sparkles, Folder, CreditCard, Users, ShieldAlert, CheckCircle2, X, Check, ArrowRight } from 'lucide-react';
+import { Search, Sparkles, Folder, CreditCard, Users, ShieldAlert, CheckCircle2, X, Check, ArrowRight, Calendar, Clock, Building, FileCheck2, FileText } from 'lucide-react';
 
 const USER_STORAGE_KEY = 'treasury_current_user_v1';
 
@@ -318,7 +318,7 @@ export default function App() {
       />
 
       {/* Main Container */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+      <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-3.5 sm:py-6 pb-24 md:pb-8">
         {/* Global Search Results view if active search */}
         {searchResults ? (
           <div className="space-y-6">
@@ -637,12 +637,86 @@ export default function App() {
       </main>
 
       {/* Footer */}
-      <footer className="border-t border-[#222] bg-[#0a0a0a] py-3.5 mt-8">
+      <footer className="border-t border-[#222] bg-[#0a0a0a] py-3.5 mt-8 hidden md:block">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between text-[10px] text-[#555] uppercase tracking-widest gap-2">
           <span>Usuário ativo: {currentUser.name} ({currentUser.role})</span>
           <span>Sistema de Monitoramento Financeiro Centralizado - 2026</span>
         </div>
       </footer>
+
+      {/* Mobile Bottom Navigation Bar */}
+      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#121212]/95 backdrop-blur-xl border-t border-[#262626] px-2 py-1.5 shadow-2xl flex items-center justify-around">
+        <button
+          onClick={() => {
+            setActiveTab('hoje');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }}
+          className={`flex flex-col items-center justify-center py-1 px-2.5 rounded-xl transition-all ${
+            activeTab === 'hoje'
+              ? 'text-teal-300 font-bold'
+              : 'text-zinc-500 hover:text-zinc-300'
+          }`}
+        >
+          <Calendar className={`w-5 h-5 ${activeTab === 'hoje' ? 'text-teal-400 scale-110' : ''} transition-transform`} />
+          <span className="text-[10px] mt-0.5">Hoje</span>
+        </button>
+
+        <button
+          onClick={() => {
+            setActiveTab('semanal');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }}
+          className={`flex flex-col items-center justify-center py-1 px-2.5 rounded-xl transition-all ${
+            activeTab === 'semanal'
+              ? 'text-teal-300 font-bold'
+              : 'text-zinc-500 hover:text-zinc-300'
+          }`}
+        >
+          <Clock className={`w-5 h-5 ${activeTab === 'semanal' ? 'text-teal-400 scale-110' : ''} transition-transform`} />
+          <span className="text-[10px] mt-0.5">Semanal</span>
+        </button>
+
+        <button
+          onClick={() => {
+            setActiveTab('despesas_rh');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }}
+          className={`flex flex-col items-center justify-center py-1 px-2.5 rounded-xl transition-all relative ${
+            activeTab === 'despesas_rh'
+              ? 'text-amber-300 font-bold'
+              : 'text-zinc-500 hover:text-zinc-300'
+          }`}
+        >
+          <Users className={`w-5 h-5 ${activeTab === 'despesas_rh' ? 'text-amber-400 scale-110' : ''} transition-transform`} />
+          <span className="text-[10px] mt-0.5">RH</span>
+          {(state.hrExpenses || []).length > 0 && (
+            <span className="absolute top-0 right-1 w-2 h-2 rounded-full bg-amber-500" />
+          )}
+        </button>
+
+        <button
+          onClick={() => {
+            setActiveTab('diretorio');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }}
+          className={`flex flex-col items-center justify-center py-1 px-2.5 rounded-xl transition-all ${
+            activeTab === 'diretorio'
+              ? 'text-teal-300 font-bold'
+              : 'text-zinc-500 hover:text-zinc-300'
+          }`}
+        >
+          <Building className={`w-5 h-5 ${activeTab === 'diretorio' ? 'text-teal-400 scale-110' : ''} transition-transform`} />
+          <span className="text-[10px] mt-0.5">Bancos</span>
+        </button>
+
+        <button
+          onClick={() => setIsAiAssistantOpen(true)}
+          className="flex flex-col items-center justify-center py-1 px-2.5 rounded-xl text-teal-400 hover:text-teal-300 transition-all"
+        >
+          <Sparkles className="w-5 h-5 animate-pulse" />
+          <span className="text-[10px] mt-0.5 font-medium">IA</span>
+        </button>
+      </nav>
 
       {/* AI Modals */}
       <AddNotesModal

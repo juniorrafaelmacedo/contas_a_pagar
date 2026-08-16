@@ -276,57 +276,57 @@ export const WeeklyScheduleView: React.FC<WeeklyScheduleViewProps> = ({
   return (
     <div className="space-y-6">
       {/* Week Selector / Período de Pagamento Banner */}
-      <div className="p-5 sm:p-6 rounded-2xl bg-gradient-to-r from-[#141414] via-[#161918] to-[#141414] border border-teal-900/50 shadow-md">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      <div className="p-3.5 sm:p-5 lg:p-6 rounded-2xl bg-gradient-to-r from-[#141414] via-[#161918] to-[#141414] border border-teal-900/50 shadow-md">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 sm:gap-4">
           <div>
-            <div className="flex items-center gap-2 flex-wrap">
-              <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-teal-950 text-teal-300 border border-teal-800/60 font-mono">
+            <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+              <span className="text-[10px] sm:text-xs font-semibold px-2 sm:px-2.5 py-0.5 rounded-full bg-teal-950 text-teal-300 border border-teal-800/60 font-mono">
                 📅 SEMANA DO ANO SENDO PAGA
               </span>
               {selectedWeekInfo.isCurrentWeek ? (
-                <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-emerald-950/80 text-emerald-300 border border-emerald-800/50 flex items-center gap-1">
+                <span className="text-[10px] sm:text-xs font-semibold px-2 sm:px-2.5 py-0.5 rounded-full bg-emerald-950/80 text-emerald-300 border border-emerald-800/50 flex items-center gap-1">
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                  Semana Vigente / Atual
+                  Semana Vigente
                 </span>
               ) : selectedWeekNumber < currentISO.weekNumber ? (
-                <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-zinc-800 text-zinc-300 border border-zinc-700">
-                  Semana Anterior ({currentISO.weekNumber - selectedWeekNumber} atrás)
+                <span className="text-[10px] sm:text-xs font-medium px-2 py-0.5 rounded-full bg-zinc-800 text-zinc-300 border border-zinc-700">
+                  Sem. Anterior ({currentISO.weekNumber - selectedWeekNumber} atrás)
                 </span>
               ) : (
-                <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-sky-950/60 text-sky-300 border border-sky-800/50">
-                  Semana Futura (+{selectedWeekNumber - currentISO.weekNumber})
+                <span className="text-[10px] sm:text-xs font-medium px-2 py-0.5 rounded-full bg-sky-950/60 text-sky-300 border border-sky-800/50">
+                  Sem. Futura (+{selectedWeekNumber - currentISO.weekNumber})
                 </span>
               )}
 
               {existingClosureForSelectedWeek ? (
-                <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-emerald-950 text-emerald-300 border border-emerald-700/60 flex items-center gap-1">
+                <span className="text-[10px] sm:text-xs font-semibold px-2 sm:px-2.5 py-0.5 rounded-full bg-emerald-950 text-emerald-300 border border-emerald-700/60 flex items-center gap-1">
                   <Check className="w-3 h-3 text-emerald-400" />
-                  Semana Arquivada / Fechada
+                  Semana Arquivada
                 </span>
               ) : (
-                <span className="text-xs font-medium px-2.5 py-0.5 rounded-full bg-[#1e1e1e] text-zinc-400 border border-[#2e2e2e]">
+                <span className="text-[10px] sm:text-xs font-medium px-2 py-0.5 rounded-full bg-[#1e1e1e] text-zinc-400 border border-[#2e2e2e]">
                   Não arquivada
                 </span>
               )}
             </div>
 
-            <div className="mt-2 flex items-baseline gap-3">
-              <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-white">
-                Semana {selectedWeekInfo.weekNumber} <span className="text-teal-400 text-lg font-medium">de {selectedYear}</span>
+            <div className="mt-1.5 sm:mt-2 flex items-baseline gap-2 sm:gap-3">
+              <h2 className="text-xl sm:text-2xl lg:text-3xl font-bold tracking-tight text-white">
+                Semana {selectedWeekInfo.weekNumber} <span className="text-teal-400 text-base sm:text-lg font-medium">de {selectedYear}</span>
               </h2>
             </div>
 
-            <p className="text-xs sm:text-sm text-zinc-300 mt-1">
+            <p className="text-[11px] sm:text-xs text-zinc-300 mt-1">
               <strong className="text-teal-300 font-medium">Período de Vencimento dos Fornecedores:</strong>{' '}
-              <span className="font-mono text-white bg-[#1a1a1a] px-2 py-0.5 rounded border border-[#2a2a2a]">
-                Segunda-feira ({selectedWeekInfo.mondayFormatted}) até Domingo ({selectedWeekInfo.sundayFormatted})
+              <span className="font-mono text-white bg-[#1a1a1a] px-1.5 sm:px-2 py-0.5 rounded border border-[#2a2a2a] text-[11px] sm:text-xs">
+                {selectedWeekInfo.mondayFormatted} até {selectedWeekInfo.sundayFormatted}
               </span>
             </p>
           </div>
 
           {/* Week Navigator Controls & Closure Action */}
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="flex items-center bg-[#181818] border border-[#2c2c2c] rounded-xl p-1 shadow-xs">
+          <div className="flex flex-wrap items-center gap-2 pt-1 sm:pt-0">
+            <div className="flex items-center bg-[#181818] border border-[#2c2c2c] rounded-xl p-0.5 sm:p-1 shadow-xs">
               <button
                 onClick={handlePrevWeek}
                 className="p-1.5 text-zinc-300 hover:text-white hover:bg-[#262626] rounded-lg transition-colors"
@@ -338,11 +338,11 @@ export const WeeklyScheduleView: React.FC<WeeklyScheduleViewProps> = ({
               <select
                 value={selectedWeekNumber}
                 onChange={e => setSelectedWeekNumber(Number(e.target.value))}
-                className="bg-transparent text-xs font-bold text-teal-300 px-2 py-1 focus:outline-none cursor-pointer"
+                className="bg-transparent text-xs font-bold text-teal-300 px-1.5 sm:px-2 py-1 focus:outline-none cursor-pointer max-w-[140px] sm:max-w-none truncate"
               >
                 {allWeeks.map(w => (
                   <option key={w.weekNumber} value={w.weekNumber} className="bg-[#181818] text-white">
-                    Semana {w.weekNumber} ({w.formattedShortRange})
+                    Sem. {w.weekNumber} ({w.formattedShortRange})
                   </option>
                 ))}
               </select>
@@ -359,14 +359,14 @@ export const WeeklyScheduleView: React.FC<WeeklyScheduleViewProps> = ({
             {onOpenClosureModal && (
               <button
                 onClick={() => onOpenClosureModal(selectedWeekNumber)}
-                className="px-3.5 py-2 text-xs font-semibold text-white bg-teal-600 hover:bg-teal-500 rounded-xl shadow-md transition-all flex items-center gap-1.5"
+                className="flex-1 sm:flex-none px-3 py-2 text-xs font-semibold text-white bg-teal-600 hover:bg-teal-500 rounded-xl shadow-md transition-all flex items-center justify-center gap-1.5"
                 title="Salvar ou atualizar o fechamento desta semana com anotações e status"
               >
                 <FileCheck2 className="w-3.5 h-3.5" />
                 <span>
                   {existingClosureForSelectedWeek
-                    ? `Atualizar Fechamento Sem. ${selectedWeekNumber}`
-                    : `Fechar / Salvar Sem. ${selectedWeekNumber}`}
+                    ? `Salvar Sem. ${selectedWeekNumber}`
+                    : `Fechar Sem. ${selectedWeekNumber}`}
                 </span>
               </button>
             )}
@@ -374,62 +374,62 @@ export const WeeklyScheduleView: React.FC<WeeklyScheduleViewProps> = ({
             {onNavigateToClosures && (
               <button
                 onClick={onNavigateToClosures}
-                className="px-3 py-2 text-xs font-semibold text-zinc-300 hover:text-white bg-[#1a1a1a] hover:bg-[#222] border border-[#2e2e2e] rounded-xl transition-colors flex items-center gap-1"
+                className="px-2.5 sm:px-3 py-2 text-xs font-semibold text-zinc-300 hover:text-white bg-[#1a1a1a] hover:bg-[#222] border border-[#2e2e2e] rounded-xl transition-colors flex items-center gap-1"
                 title="Ver histórico de semanas fechadas"
               >
                 <Layers className="w-3.5 h-3.5 text-teal-400" />
-                <span>Histórico</span>
+                <span className="hidden sm:inline">Histórico</span>
               </button>
             )}
 
             {!selectedWeekInfo.isCurrentWeek && (
               <button
                 onClick={handleSetCurrentWeek}
-                className="px-3 py-2 text-xs font-semibold text-teal-300 hover:text-white bg-teal-950/60 hover:bg-teal-900/60 border border-teal-800/40 rounded-xl transition-colors"
+                className="px-2.5 py-2 text-xs font-semibold text-teal-300 hover:text-white bg-teal-950/60 hover:bg-teal-900/60 border border-teal-800/40 rounded-xl transition-colors"
               >
-                Semana Atual ({currentISO.weekNumber})
+                Sem. Atual ({currentISO.weekNumber})
               </button>
             )}
           </div>
         </div>
 
         {/* Highlight Key Milestones for the Selected Week */}
-        <div className="mt-4 pt-4 border-t border-teal-900/30 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
-          <div className="p-3 rounded-xl bg-[#111] border border-[#222]">
+        <div className="mt-3.5 pt-3.5 border-t border-teal-900/30 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-3 text-xs">
+          <div className="p-2.5 sm:p-3 rounded-xl bg-[#111] border border-[#222]">
             <div className="text-[10px] font-bold uppercase tracking-wider text-orange-400 flex items-center gap-1.5">
-              <Send className="w-3.5 h-3.5" />
+              <Send className="w-3.5 h-3.5 shrink-0" />
               <span>1. Envio para Aprovação (Diretoria)</span>
             </div>
-            <div className="text-sm font-semibold text-white mt-1">
-              Quarta-feira • {selectedWeekInfo.wednesdayFormatted}
+            <div className="text-xs sm:text-sm font-semibold text-white mt-0.5 sm:mt-1">
+              Quarta • {selectedWeekInfo.wednesdayFormatted}
             </div>
-            <div className="text-[11px] text-zinc-400 mt-0.5">
+            <div className="text-[10px] sm:text-[11px] text-zinc-400 mt-0.5">
               Enviar relação consolidada de seg a dom até às 14:00.
             </div>
           </div>
 
-          <div className="p-3 rounded-xl bg-[#111] border border-[#222]">
+          <div className="p-2.5 sm:p-3 rounded-xl bg-[#111] border border-[#222]">
             <div className="text-[10px] font-bold uppercase tracking-wider text-teal-400 flex items-center gap-1.5">
-              <CreditCard className="w-3.5 h-3.5" />
+              <CreditCard className="w-3.5 h-3.5 shrink-0" />
               <span>2. Execução Bancária & Pagamentos</span>
             </div>
-            <div className="text-sm font-semibold text-white mt-1">
-              Sexta-feira • {selectedWeekInfo.fridayFormatted}
+            <div className="text-xs sm:text-sm font-semibold text-white mt-0.5 sm:mt-1">
+              Sexta • {selectedWeekInfo.fridayFormatted}
             </div>
-            <div className="text-[11px] text-zinc-400 mt-0.5">
-              Lançamento e envio aos aprovadores bancários (Itaú 16h, Bradesco 17h).
+            <div className="text-[10px] sm:text-[11px] text-zinc-400 mt-0.5">
+              Lançamento e envio a aprovadores (Itaú 16h, Bradesco 17h).
             </div>
           </div>
 
-          <div className="p-3 rounded-xl bg-[#111] border border-[#222] sm:col-span-2 lg:col-span-1">
+          <div className="p-2.5 sm:p-3 rounded-xl bg-[#111] border border-[#222] sm:col-span-2 lg:col-span-1">
             <div className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 flex items-center gap-1.5">
-              <CalendarDays className="w-3.5 h-3.5 text-zinc-300" />
+              <CalendarDays className="w-3.5 h-3.5 text-zinc-300 shrink-0" />
               <span>3. Abrangência dos Vencimentos</span>
             </div>
-            <div className="text-sm font-semibold text-zinc-200 mt-1">
+            <div className="text-xs sm:text-sm font-semibold text-zinc-200 mt-0.5 sm:mt-1">
               {selectedWeekInfo.mondayFormatted} a {selectedWeekInfo.sundayFormatted}
             </div>
-            <div className="text-[11px] text-zinc-400 mt-0.5">
+            <div className="text-[10px] sm:text-[11px] text-zinc-400 mt-0.5">
               Todos os títulos de fornecedores que vencem nesta semana.
             </div>
           </div>
@@ -732,33 +732,32 @@ export const WeeklyScheduleView: React.FC<WeeklyScheduleViewProps> = ({
       </div>
 
       {/* Main Weekly Flow Header Card */}
-
-      <div className="bg-[#141414] p-5 sm:p-6 rounded-2xl border border-[#222] shadow-sm">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      <div className="bg-[#141414] p-3.5 sm:p-5 lg:p-6 rounded-2xl border border-[#222] shadow-sm">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 sm:gap-4">
           <div>
             <div className="flex items-center gap-2 flex-wrap">
-              <h3 className="text-lg font-semibold text-white tracking-tight">
+              <h3 className="text-base sm:text-lg font-bold text-white tracking-tight">
                 Tarefas da Semana {selectedWeekInfo.weekNumber}
               </h3>
-              <span className="text-xs px-2.5 py-0.5 rounded-full bg-teal-950/40 text-teal-300 border border-teal-900/40 font-mono font-medium">
-                {effectiveCompletedIds.length} de {weeklySchedules.length} Concluídas nesta semana
+              <span className="text-[11px] sm:text-xs px-2.5 py-0.5 rounded-full bg-teal-950/40 text-teal-300 border border-teal-900/40 font-mono font-medium">
+                {effectiveCompletedIds.length} de {weeklySchedules.length} concluídas
               </span>
               {isWeekClosed && (
-                <span className="text-xs px-2 py-0.5 rounded-md bg-emerald-950 text-emerald-300 border border-emerald-800/60 font-semibold flex items-center gap-1">
+                <span className="text-[11px] sm:text-xs px-2 py-0.5 rounded-md bg-emerald-950 text-emerald-300 border border-emerald-800/60 font-semibold flex items-center gap-1">
                   <Lock className="w-3 h-3" /> Bloqueado
                 </span>
               )}
             </div>
-            <p className="text-xs sm:text-sm text-[#888] mt-1 max-w-3xl">
-              As tarefas e validações são independentes para cada semana do ano. Marque as rotinas executadas para esta semana específica ({selectedWeekInfo.formattedShortRange}).
+            <p className="text-[11px] sm:text-xs text-[#888] mt-1 max-w-3xl">
+              As tarefas e validações são independentes para cada semana. Marque as rotinas para {selectedWeekInfo.formattedShortRange}.
             </p>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
             <button
               onClick={handleResetChecklist}
               disabled={isWeekClosed}
-              className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-xl transition-colors border ${
+              className={`flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium rounded-xl transition-colors border ${
                 isWeekClosed
                   ? 'opacity-40 cursor-not-allowed bg-[#181818] border-[#222] text-zinc-500'
                   : 'text-[#aaa] hover:text-white bg-[#1c1c1c] hover:bg-[#242424] border-[#2a2a2a]'
@@ -766,26 +765,26 @@ export const WeeklyScheduleView: React.FC<WeeklyScheduleViewProps> = ({
               title={isWeekClosed ? 'Semana fechada. Reabra o período para resetar.' : 'Resetar tarefas concluídas desta semana'}
             >
               <RotateCcw className="w-3.5 h-3.5" />
-              <span>Resetar Semana {selectedWeekNumber}</span>
+              <span>Resetar Sem. {selectedWeekNumber}</span>
             </button>
 
             <button
               onClick={() => setIsAdding(!isAdding)}
-              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-teal-600 hover:bg-teal-500 rounded-xl transition-colors shadow-xs"
+              className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-teal-600 hover:bg-teal-500 rounded-xl transition-colors shadow-xs"
             >
               <Plus className="w-4 h-4" />
-              <span>+ Incluir Compromisso Semanal</span>
+              <span>+ Novo Compromisso</span>
             </button>
           </div>
         </div>
 
-        {/* Day Pills Filter */}
-        <div className="mt-5 pt-4 border-t border-[#222] flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+        {/* Day Pills Filter with smooth horizontal scroll */}
+        <div className="mt-4 pt-3.5 border-t border-[#222] flex items-center gap-1.5 overflow-x-auto no-scrollbar scroll-smooth">
           <button
             onClick={() => setFilterDay('all')}
-            className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors ${
+            className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors shrink-0 whitespace-nowrap ${
               filterDay === 'all'
-                ? 'bg-teal-600 text-white'
+                ? 'bg-teal-600 text-white shadow-xs'
                 : 'bg-[#181818] text-[#888] hover:text-white hover:bg-[#222]'
             }`}
           >
@@ -799,9 +798,9 @@ export const WeeklyScheduleView: React.FC<WeeklyScheduleViewProps> = ({
               <button
                 key={d.key}
                 onClick={() => setFilterDay(d.key)}
-                className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors flex items-center gap-1.5 ${
+                className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors flex items-center gap-1.5 shrink-0 whitespace-nowrap ${
                   isSelected
-                    ? 'bg-teal-600 text-white'
+                    ? 'bg-teal-600 text-white font-semibold shadow-xs'
                     : isToday
                     ? 'bg-[#1e1e1e] text-teal-400 border border-teal-900/40 hover:bg-[#252525]'
                     : 'bg-[#181818] text-[#888] hover:text-white hover:bg-[#222]'
@@ -1136,7 +1135,7 @@ export const WeeklyScheduleView: React.FC<WeeklyScheduleViewProps> = ({
                     return (
                       <div
                         key={item.id}
-                        className={`p-5 rounded-2xl border transition-all duration-200 ${
+                        className={`p-3.5 sm:p-5 rounded-2xl border transition-all duration-200 ${
                           isDone
                             ? 'bg-[#101010] border-[#1e1e1e] opacity-70'
                             : isToday
@@ -1146,10 +1145,10 @@ export const WeeklyScheduleView: React.FC<WeeklyScheduleViewProps> = ({
                             : 'bg-[#141414] border-[#222] hover:border-[#333]'
                         }`}
                       >
-                        <div className="flex items-start gap-4">
+                        <div className="flex items-start gap-2.5 sm:gap-4">
                           <button
                             onClick={() => handleToggleTask(item.id)}
-                            className={`mt-0.5 shrink-0 transition-colors ${
+                            className={`p-1 -m-1 mt-0.5 shrink-0 transition-colors ${
                               isWeekClosed
                                 ? 'cursor-not-allowed text-zinc-600'
                                 : 'text-[#666] hover:text-teal-400 cursor-pointer'
@@ -1174,18 +1173,18 @@ export const WeeklyScheduleView: React.FC<WeeklyScheduleViewProps> = ({
                           </button>
 
                           <div className="flex-1 min-w-0">
-                            <div className="flex flex-wrap items-center justify-between gap-2">
-                              <div className="flex items-center gap-2">
-                                <span className="px-2.5 py-0.5 text-xs font-mono font-medium rounded-md bg-[#1e1e1e] text-zinc-200 border border-[#2a2a2a]">
+                            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5 sm:gap-2">
+                              <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+                                <span className="px-2 py-0.5 text-[11px] sm:text-xs font-mono font-medium rounded-md bg-[#1e1e1e] text-zinc-200 border border-[#2a2a2a]">
                                   {item.dayName}
                                 </span>
                                 {isToday && (
-                                  <span className="px-2 py-0.5 text-xs font-mono font-semibold rounded-md bg-teal-950/60 text-teal-300 border border-teal-800/50">
+                                  <span className="px-2 py-0.5 text-[10px] sm:text-xs font-mono font-semibold rounded-md bg-teal-950/60 text-teal-300 border border-teal-800/50">
                                     HOJE
                                   </span>
                                 )}
                                 {item.badgeText && (
-                                  <span className="px-2 py-0.5 text-xs font-medium rounded-md bg-[#181818] text-[#888] border border-[#262626]">
+                                  <span className="px-2 py-0.5 text-[10px] sm:text-xs font-medium rounded-md bg-[#181818] text-[#888] border border-[#262626]">
                                     {item.badgeText}
                                   </span>
                                 )}
@@ -1193,8 +1192,8 @@ export const WeeklyScheduleView: React.FC<WeeklyScheduleViewProps> = ({
 
                               <div className="flex items-center gap-2">
                                 {item.dueTime && (
-                                  <span className="text-xs text-[#888] font-mono flex items-center gap-1">
-                                    <Clock className="w-3.5 h-3.5 text-teal-400" />
+                                  <span className="text-[11px] sm:text-xs text-[#888] font-mono flex items-center gap-1">
+                                    <Clock className="w-3 h-3 text-teal-400" />
                                     {item.dueTime}
                                   </span>
                                 )}
@@ -1204,7 +1203,7 @@ export const WeeklyScheduleView: React.FC<WeeklyScheduleViewProps> = ({
                                       onDeleteWeeklySchedule(item.id);
                                     }
                                   }}
-                                  className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-zinc-400 hover:text-rose-400 hover:bg-rose-950/30 border border-[#2a2a2a] hover:border-rose-900/50 rounded-lg transition-colors"
+                                  className="inline-flex items-center gap-1 px-2 py-1 text-[11px] sm:text-xs font-medium text-zinc-400 hover:text-rose-400 hover:bg-rose-950/30 border border-[#2a2a2a] hover:border-rose-900/50 rounded-lg transition-colors"
                                   title="Excluir compromisso semanal"
                                 >
                                   <Trash2 className="w-3 h-3" />
@@ -1213,11 +1212,11 @@ export const WeeklyScheduleView: React.FC<WeeklyScheduleViewProps> = ({
                               </div>
                             </div>
 
-                            <h4 className={`text-base font-semibold text-white mt-2 ${isDone ? 'line-through text-[#666]' : ''}`}>
+                            <h4 className={`text-sm sm:text-base font-semibold text-white mt-1.5 ${isDone ? 'line-through text-[#666]' : ''}`}>
                               {item.title}
                             </h4>
 
-                            <p className="text-xs sm:text-sm text-[#aaa] mt-1">
+                            <p className="text-[11px] sm:text-sm text-[#aaa] mt-1 leading-relaxed">
                               {item.description}
                             </p>
 
